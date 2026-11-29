@@ -1,0 +1,147 @@
+:root {
+  --green: #5c6b58;
+  --dark: #2b2b2b;
+  --white: #ffffff;
+  --footer-bg: #4a4d4a;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: sans-serif;
+  color: var(--dark);
+  background: var(--white);
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+nav,
+.checkout-header {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding: 16px 24px;
+}
+
+.footer {
+  background: var(--footer-bg);
+  color: var(--white);
+  padding: 48px 64px 24px;
+  font-size: 14px;
+}
+
+.footer-top {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 48px;
+}
+
+.footer-newsletter h3 {
+  font-size: 15px;
+  margin-bottom: 16px;
+}
+
+.footer-form {
+  display: flex;
+  max-width: 420px;
+  border: 1px solid var(--white);
+}
+
+.footer-form input {
+  flex: 1;
+  padding: 10px;
+  background: transparent;
+  border: none;
+  color: var(--white);
+  outline: none;
+}
+
+.footer-form button {
+  padding: 0 12px;
+  background: transparent;
+  border: none;
+  color: var(--white);
+  cursor: pointer;
+}
+
+.footer-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 420px;
+  margin-top: 12px;
+  font-size: 11px;
+}
+
+.footer-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.footer-column h4 {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.footer-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: 48px;
+}
+
+.footer-social {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.footer-copy {
+  font-size: 11px;
+}
+
+.footer-chat {
+  width: 36px;
+  height: 36px;
+  background: var(--green);
+  border: none;
+  color: var(--white);
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .footer {
+    padding: 32px 24px 24px;
+  }
+
+  .footer-top {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+
+  .footer-newsletter {
+    grid-column: 1 / -1;
+  }
+}
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
