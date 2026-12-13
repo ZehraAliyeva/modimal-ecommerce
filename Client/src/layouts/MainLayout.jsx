@@ -5,6 +5,7 @@ import { Search, User, Heart, ShoppingBag, X } from "lucide-react";
 import axios from "axios";
 import { updateQuantity, removeFromCart } from "../store/slices/cartSlice";
 import { getServerImage } from "../services/api";
+import { getToken } from "../utils/auth";
 import Footer from "../components/Footer";
 
 function MainLayout() {
@@ -17,6 +18,18 @@ function MainLayout() {
   const [searchQuery, setSearchQuery] = useState("");
   const [cartPopupOpen, setCartPopupOpen] = useState(false);
   const [menuProducts, setMenuProducts] = useState([]);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(getToken()));
+
+  useEffect(() => {
+    const syncAuth = () => setIsLoggedIn(Boolean(getToken()));
+    syncAuth();
+    window.addEventListener("auth-changed", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener("auth-changed", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, [pathname]);
 
   const rawItems = useSelector(
     (state) =>
@@ -42,12 +55,12 @@ function MainLayout() {
 
   useEffect(() => {
     axios
-      .get("http://localhost:5000/api/products", { params: { limit: 6 } })
+      .get("http://localhost:5000/api/products", { params: { limit: 10 } })
       .then((res) => {
         const list = res.data?.data || res.data?.products || [];
         setMenuProducts(list);
       })
-      .catch(() => {});
+      .catch(() => setMenuProducts([]));
   }, []);
 
   useEffect(() => {
@@ -64,15 +77,16 @@ function MainLayout() {
     navigate(targetPath);
   };
 
-  const resolveMenuImg = (index, fallback) => {
-    const item = menuProducts[index];
-    const raw = Array.isArray(item?.images) ? item.images[0] : item?.image;
-    if (!raw) return fallback;
+  const resolveMenuImg = (index) => {
+    if (!menuProducts.length) return "";
+    const item = menuProducts[index % menuProducts.length];
+    const raw =
+      Array.isArray(item?.images) && item.images.length > 0
+        ? item.images[0]
+        : item?.image;
+    if (!raw) return "";
     const path = typeof raw === "string" ? raw : raw.url;
-    if (!path) return fallback;
-    return path.startsWith("http")
-      ? path
-      : `http://localhost:5000${path.startsWith("/") ? "" : "/"}${path}`;
+    return path ? getServerImage(path) : "";
   };
 
   const handleSearchSubmit = (e) => {
@@ -82,6 +96,18 @@ function MainLayout() {
     setActiveMenu(null);
     navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : "/search");
   };
+
+  const renderMenuCard = (to, imgIndex, label) => {
+    const src = resolveMenuImg(imgIndex);
+    return (
+      <Link to={to} onClick={(e) => handleNavNavigate(e, to)}>
+        {src && <img src={src} alt={label} />}
+        <span>{label}</span>
+      </Link>
+    );
+  };
+
+  const accountTarget = isLoggedIn ? "/account" : "/login";
 
   return (
     <div>
@@ -179,9 +205,9 @@ function MainLayout() {
             </button>
 
             <Link
-              to="/login"
+              to={accountTarget}
               aria-label="Account"
-              onClick={(e) => handleNavNavigate(e, "/login")}
+              onClick={(e) => handleNavNavigate(e, accountTarget)}
             >
               <User size={18} />
             </Link>
@@ -209,7 +235,6 @@ function MainLayout() {
           </div>
         </nav>
 
-        {/* Search Drawer */}
         {searchOpen && (
           <div className="nav-search-drawer">
             <form onSubmit={handleSearchSubmit}>
@@ -224,7 +249,6 @@ function MainLayout() {
           </div>
         )}
 
-        {/* 1. COLLECTION MEGA MENU */}
         {activeMenu === "collection" && (
           <div className="mega-menu-panel">
             <div className="mega-menu-inner">
@@ -233,19 +257,14 @@ function MainLayout() {
                   <h4>Category</h4>
                   <ul>
                     <li>
-                      <Link
-                        to="/shop-all"
-                        onClick={(e) => handleNavNavigate(e, "/shop-all")}
-                      >
+                      <Link to="/shop-all" onClick={(e) => handleNavNavigate(e, "/shop-all")}>
                         Shop All
                       </Link>
                     </li>
                     <li>
                       <Link
                         to="/shop-all?category=blouses-and-tops"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=blouses-and-tops")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=blouses-and-tops")}
                       >
                         Blouses &amp; Top
                       </Link>
@@ -253,9 +272,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=pants"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=pants")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=pants")}
                       >
                         Pants
                       </Link>
@@ -263,12 +280,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=dresses-and-jumpsuits"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?category=dresses-and-jumpsuits"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=dresses-and-jumpsuits")}
                       >
                         Dresses &amp; Jumpsuits
                       </Link>
@@ -276,12 +288,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=outerwear-and-jackets"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?category=outerwear-and-jackets"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=outerwear-and-jackets")}
                       >
                         Outerwear &amp; Jackets
                       </Link>
@@ -289,9 +296,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=pullovers"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=pullovers")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=pullovers")}
                       >
                         Pullovers
                       </Link>
@@ -299,9 +304,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=tees"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=tees")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=tees")}
                       >
                         Tees
                       </Link>
@@ -309,12 +312,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=shorts-and-skirts"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?category=shorts-and-skirts"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=shorts-and-skirts")}
                       >
                         Shorts &amp; Skirts
                       </Link>
@@ -328,38 +326,25 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?collection=new-in"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?collection=new-in")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?collection=new-in")}
                       >
                         New In
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to="/modiweek"
-                        onClick={(e) => handleNavNavigate(e, "/modiweek")}
-                      >
+                      <Link to="/modiweek" onClick={(e) => handleNavNavigate(e, "/modiweek")}>
                         Modiweek
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to="/plus-size"
-                        onClick={(e) => handleNavNavigate(e, "/plus-size")}
-                      >
+                      <Link to="/plus-size" onClick={(e) => handleNavNavigate(e, "/plus-size")}>
                         Plus Size
                       </Link>
                     </li>
                     <li>
                       <Link
-                        to="/shop-all?collection=best-sellers"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?collection=best-sellers"
-                          )
-                        }
+                        to="/shop-all?collection=best-seller"
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?collection=best-seller")}
                       >
                         Best Seller
                       </Link>
@@ -371,22 +356,14 @@ function MainLayout() {
                   <h4>More</h4>
                   <ul>
                     <li>
-                      <Link
-                        to="/bundles"
-                        onClick={(e) => handleNavNavigate(e, "/bundles")}
-                      >
+                      <Link to="/bundles" onClick={(e) => handleNavNavigate(e, "/bundles")}>
                         Bundles
                       </Link>
                     </li>
                     <li>
                       <Link
                         to="/shop-all?collection=occasion-wear"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?collection=occasion-wear"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?collection=occasion-wear")}
                       >
                         Occasion Wear
                       </Link>
@@ -394,12 +371,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?collection=matching-set"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?collection=matching-set"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?collection=matching-set")}
                       >
                         Matching Set
                       </Link>
@@ -407,9 +379,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?collection=suiting"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?collection=suiting")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?collection=suiting")}
                       >
                         Suiting
                       </Link>
@@ -419,40 +389,13 @@ function MainLayout() {
               </div>
 
               <div className="mega-menu-cards">
-                <Link
-                  to="/shop-all?category=blouses-and-tops"
-                  onClick={(e) =>
-                    handleNavNavigate(e, "/shop-all?category=blouses-and-tops")
-                  }
-                >
-                  <img
-                    src={resolveMenuImg(
-                      0,
-                      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400"
-                    )}
-                    alt="Blouses"
-                  />
-                  <span>Blouses</span>
-                </Link>
-                <Link
-                  to="/plus-size"
-                  onClick={(e) => handleNavNavigate(e, "/plus-size")}
-                >
-                  <img
-                    src={resolveMenuImg(
-                      1,
-                      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=400"
-                    )}
-                    alt="Plus Size"
-                  />
-                  <span>Plus Size</span>
-                </Link>
+                {renderMenuCard("/shop-all?category=blouses-and-tops", 0, "Blouses")}
+                {renderMenuCard("/plus-size", 1, "Plus Size")}
               </div>
             </div>
           </div>
         )}
 
-        {/* 2. NEW IN MEGA MENU */}
         {activeMenu === "new-in" && (
           <div className="mega-menu-panel">
             <div className="mega-menu-inner">
@@ -461,19 +404,14 @@ function MainLayout() {
                   <h4>Category</h4>
                   <ul>
                     <li>
-                      <Link
-                        to="/shop-all"
-                        onClick={(e) => handleNavNavigate(e, "/shop-all")}
-                      >
+                      <Link to="/shop-all" onClick={(e) => handleNavNavigate(e, "/shop-all")}>
                         Shop All
                       </Link>
                     </li>
                     <li>
                       <Link
                         to="/shop-all?category=blouses-and-tops"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=blouses-and-tops")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=blouses-and-tops")}
                       >
                         Tops &amp; Blouses
                       </Link>
@@ -481,9 +419,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=tees"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=tees")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=tees")}
                       >
                         Tees
                       </Link>
@@ -491,9 +427,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=pants"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=pants")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=pants")}
                       >
                         Pants
                       </Link>
@@ -501,12 +435,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=outerwear-and-jackets"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?category=outerwear-and-jackets"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=outerwear-and-jackets")}
                       >
                         Jackets &amp; Outerwears
                       </Link>
@@ -514,9 +443,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=pullovers"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/shop-all?category=pullovers")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=pullovers")}
                       >
                         Pullovers
                       </Link>
@@ -524,12 +451,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=dresses-and-jumpsuits"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?category=dresses-and-jumpsuits"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=dresses-and-jumpsuits")}
                       >
                         Dresses &amp; Jumpsuits
                       </Link>
@@ -537,12 +459,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/shop-all?category=shorts-and-skirts"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?category=shorts-and-skirts"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?category=shorts-and-skirts")}
                       >
                         Shorts &amp; Skirts
                       </Link>
@@ -554,31 +471,20 @@ function MainLayout() {
                   <h4>Trending</h4>
                   <ul>
                     <li>
-                      <Link
-                        to="/plus-size"
-                        onClick={(e) => handleNavNavigate(e, "/plus-size")}
-                      >
+                      <Link to="/plus-size" onClick={(e) => handleNavNavigate(e, "/plus-size")}>
                         Plus Size
                       </Link>
                     </li>
                     <li>
                       <Link
                         to="/shop-all?collection=fall-collection"
-                        onClick={(e) =>
-                          handleNavNavigate(
-                            e,
-                            "/shop-all?collection=fall-collection"
-                          )
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/shop-all?collection=fall-collection")}
                       >
                         Fall Collection
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to="/modiweek"
-                        onClick={(e) => handleNavNavigate(e, "/modiweek")}
-                      >
+                      <Link to="/modiweek" onClick={(e) => handleNavNavigate(e, "/modiweek")}>
                         Modiweek
                       </Link>
                     </li>
@@ -587,60 +493,14 @@ function MainLayout() {
               </div>
 
               <div className="mega-menu-cards">
-                <Link
-                  to="/shop-all?collection=fall-collection"
-                  onClick={(e) =>
-                    handleNavNavigate(e, "/shop-all?collection=fall-collection")
-                  }
-                >
-                  <img
-                    src={resolveMenuImg(
-                      2,
-                      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?w=400"
-                    )}
-                    alt="Fall Collection"
-                  />
-                  <span>Fall Collection</span>
-                </Link>
-                <Link
-                  to="/shop-all?category=blouses-and-tops"
-                  onClick={(e) =>
-                    handleNavNavigate(e, "/shop-all?category=blouses-and-tops")
-                  }
-                >
-                  <img
-                    src={resolveMenuImg(
-                      3,
-                      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400"
-                    )}
-                    alt="Blouses"
-                  />
-                  <span>Blouses</span>
-                </Link>
-                <Link
-                  to="/shop-all?category=dresses-and-jumpsuits"
-                  onClick={(e) =>
-                    handleNavNavigate(
-                      e,
-                      "/shop-all?category=dresses-and-jumpsuits"
-                    )
-                  }
-                >
-                  <img
-                    src={resolveMenuImg(
-                      4,
-                      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=400"
-                    )}
-                    alt="Dresses"
-                  />
-                  <span>Dresses</span>
-                </Link>
+                {renderMenuCard("/shop-all?collection=fall-collection", 2, "Fall Collection")}
+                {renderMenuCard("/shop-all?category=blouses-and-tops", 3, "Blouses")}
+                {renderMenuCard("/shop-all?category=dresses-and-jumpsuits", 4, "Dresses")}
               </div>
             </div>
           </div>
         )}
 
-        {/* 3. PLUS SIZE MEGA MENU */}
         {activeMenu === "plus-size" && (
           <div className="mega-menu-panel">
             <div className="mega-menu-inner">
@@ -649,19 +509,14 @@ function MainLayout() {
                   <h4>Category</h4>
                   <ul>
                     <li>
-                      <Link
-                        to="/plus-size"
-                        onClick={(e) => handleNavNavigate(e, "/plus-size")}
-                      >
+                      <Link to="/plus-size" onClick={(e) => handleNavNavigate(e, "/plus-size")}>
                         Shop All Plus Size
                       </Link>
                     </li>
                     <li>
                       <Link
                         to="/plus-size?category=tops"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/plus-size?category=tops")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/plus-size?category=tops")}
                       >
                         Tops &amp; Blouses
                       </Link>
@@ -669,9 +524,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/plus-size?category=dresses"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/plus-size?category=dresses")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/plus-size?category=dresses")}
                       >
                         Dresses
                       </Link>
@@ -679,9 +532,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/plus-size?category=pants"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/plus-size?category=pants")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/plus-size?category=pants")}
                       >
                         Pants
                       </Link>
@@ -691,38 +542,13 @@ function MainLayout() {
               </div>
 
               <div className="mega-menu-cards">
-                <Link
-                  to="/plus-size"
-                  onClick={(e) => handleNavNavigate(e, "/plus-size")}
-                >
-                  <img
-                    src={resolveMenuImg(
-                      1,
-                      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=400"
-                    )}
-                    alt="Plus Size Edit"
-                  />
-                  <span>Plus Size Edit</span>
-                </Link>
-                <Link
-                  to="/bundles"
-                  onClick={(e) => handleNavNavigate(e, "/bundles")}
-                >
-                  <img
-                    src={resolveMenuImg(
-                      5,
-                      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400"
-                    )}
-                    alt="Bundles"
-                  />
-                  <span>Bundles</span>
-                </Link>
+                {renderMenuCard("/plus-size", 1, "Plus Size Edit")}
+                {renderMenuCard("/bundles", 5, "Bundles")}
               </div>
             </div>
           </div>
         )}
 
-        {/* 4. SUSTAINABILITY MEGA MENU */}
         {activeMenu === "sustainability" && (
           <div className="mega-menu-panel">
             <div className="mega-menu-inner">
@@ -731,19 +557,14 @@ function MainLayout() {
                   <h4>Sustainability</h4>
                   <ul>
                     <li>
-                      <Link
-                        to="/sustainability"
-                        onClick={(e) => handleNavNavigate(e, "/sustainability")}
-                      >
+                      <Link to="/sustainability" onClick={(e) => handleNavNavigate(e, "/sustainability")}>
                         Mission
                       </Link>
                     </li>
                     <li>
                       <Link
                         to="/sustainability/materials"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/sustainability/materials")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/sustainability/materials")}
                       >
                         Materials
                       </Link>
@@ -751,9 +572,7 @@ function MainLayout() {
                     <li>
                       <Link
                         to="/sustainability/mission"
-                        onClick={(e) =>
-                          handleNavNavigate(e, "/sustainability/mission")
-                        }
+                        onClick={(e) => handleNavNavigate(e, "/sustainability/mission")}
                       >
                         Processing &amp; People
                       </Link>
@@ -763,40 +582,13 @@ function MainLayout() {
               </div>
 
               <div className="mega-menu-cards">
-                <Link
-                  to="/sustainability"
-                  onClick={(e) => handleNavNavigate(e, "/sustainability")}
-                >
-                  <img
-                    src={resolveMenuImg(
-                      0,
-                      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?w=400"
-                    )}
-                    alt="Our Mission"
-                  />
-                  <span>Our Mission</span>
-                </Link>
-                <Link
-                  to="/sustainability/materials"
-                  onClick={(e) =>
-                    handleNavNavigate(e, "/sustainability/materials")
-                  }
-                >
-                  <img
-                    src={resolveMenuImg(
-                      2,
-                      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400"
-                    )}
-                    alt="Sustainably Sourced Materials"
-                  />
-                  <span>Materials</span>
-                </Link>
+                {renderMenuCard("/sustainability", 0, "Our Mission")}
+                {renderMenuCard("/sustainability/materials", 2, "Materials")}
               </div>
             </div>
           </div>
         )}
 
-        {/* MINI CART (BAG POPOVER) */}
         {cartPopupOpen && (
           <div className="mini-cart-popover">
             <div className="mini-cart-head">
@@ -850,9 +642,7 @@ function MainLayout() {
                           <div className="mini-cart-item-top">
                             <Link
                               to={`/product/${id}`}
-                              onClick={(e) =>
-                                handleNavNavigate(e, `/product/${id}`)
-                              }
+                              onClick={(e) => handleNavNavigate(e, `/product/${id}`)}
                             >
                               {item?.name}
                             </Link>
@@ -902,9 +692,7 @@ function MainLayout() {
                             >
                               −
                             </button>
-                            <strong className="mini-cart-qty-badge">
-                              {qty}x
-                            </strong>
+                            <strong className="mini-cart-qty-badge">{qty}x</strong>
                             <button
                               type="button"
                               onClick={() =>
@@ -943,9 +731,7 @@ function MainLayout() {
                     <Link
                       to="/checkout/information"
                       className="cart-green-btn"
-                      onClick={(e) =>
-                        handleNavNavigate(e, "/checkout/information")
-                      }
+                      onClick={(e) => handleNavNavigate(e, "/checkout/information")}
                     >
                       Checkout
                     </Link>

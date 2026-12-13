@@ -1,37 +1,64 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { API_ORIGIN } from '../utils/media';
+import React, { useState } from "react";
+import { Link, useNavigate, Navigate } from "react-router-dom";
+import axios from "axios";
+import { API_URL, getToken, saveAuthSession } from "../utils/auth";
 
 function Register() {
   const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+  if (getToken()) {
+    return <Navigate to="/account" replace />;
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
-    setError('');
-    setSubmitting(true);
+    setError("");
+
+    const fullName = `${firstName} ${lastName}`.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (fullName.length < 2) {
+      setError("Name must be at least 2 characters.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+
+    setLoading(true);
     try {
-      const res = await axios.post(`${API_ORIGIN}/api/auth/register`, {
-        name,
-        email,
+      const res = await axios.post(`${API_URL}/api/auth/register`, {
+        name: fullName,
+        email: cleanEmail,
         password,
       });
-      const token = res.data?.token || res.data?.data?.token;
-      if (token) {
-        localStorage.setItem('modimal_token', token);
+
+      const payload = res.data?.data || res.data;
+      const token = payload?.token;
+      const user = payload?.user;
+
+      if (!token) {
+        setError("Registration failed. Please try again.");
+        return;
       }
-      navigate('/welcome');
+
+      saveAuthSession(token, user || { name: fullName, email: cleanEmail });
+      navigate("/welcome", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Qeydiyyat zamanı xəta baş verdi.');
+      setError(
+        err.response?.data?.message || "Registration failed. Email may already be registered."
+      );
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
-  };
+  }
 
   return (
     <div data-page="auth" className="auth-page-box">
@@ -49,13 +76,24 @@ function Register() {
 
         <form onSubmit={handleSubmit} className="auth-form">
           <label>
-            Full Name
+            First Name
             <input
               type="text"
+              placeholder="First Name"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
               required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
+            />
+          </label>
+
+          <label>
+            Last Name
+            <input
+              type="text"
+              placeholder="Last Name"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              required
             />
           </label>
 
@@ -63,10 +101,10 @@ function Register() {
             Email
             <input
               type="email"
-              required
+              placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
+              required
             />
           </label>
 
@@ -74,16 +112,16 @@ function Register() {
             Password
             <input
               type="password"
-              required
-              minLength={6}
+              placeholder="At least 8 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
+              minLength={8}
+              required
             />
           </label>
 
-          <button type="submit" disabled={submitting}>
-            {submitting ? 'Creating Account...' : 'Register'}
+          <button type="submit" disabled={loading}>
+            {loading ? "Creating..." : "Register Now"}
           </button>
         </form>
 

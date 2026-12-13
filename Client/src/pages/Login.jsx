@@ -1,39 +1,65 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { API_ORIGIN } from '../utils/media';
+import React, { useState } from "react";
+import { Link, useNavigate, useLocation, Navigate } from "react-router-dom";
+import axios from "axios";
+import { API_URL, getToken, saveAuthSession } from "../utils/auth";
 
 function Login() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const location = useLocation();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+  if (getToken()) {
+    return <Navigate to="/account" replace />;
+  }
+
+  const from = location.state?.from || "/account";
+
+  async function handleSubmit(e) {
     e.preventDefault();
-    setError('');
-    setSubmitting(true);
-    try {
-      const res = await axios.post(`${API_ORIGIN}/api/auth/login`, { email, password });
-      const token = res.data?.token || res.data?.data?.token;
-      if (token) {
-        localStorage.setItem('modimal_token', token);
-      }
-      navigate('/welcome');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Daxil olmaq mümkün olmadı.');
-    } finally {
-      setSubmitting(false);
+    setError("");
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      setError("Please enter both email and password.");
+      return;
     }
-  };
+
+    setLoading(true);
+    try {
+      const res = await axios.post(`${API_URL}/api/auth/login`, {
+        email: cleanEmail,
+        password,
+      });
+
+      const payload = res.data?.data || res.data;
+      const token = payload?.token;
+      const user = payload?.user;
+
+      if (!token) {
+        setError("Authentication failed. Token not received.");
+        return;
+      }
+
+      saveAuthSession(token, user || { email: cleanEmail });
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Invalid email or password."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div data-page="auth" className="auth-page-box">
       <div className="bundles-breadcrumb">
         <Link to="/">Home</Link>
         <span>/</span>
-        <span>Login</span>
+        <span>Log In</span>
       </div>
 
       <div className="auth-card">
@@ -47,10 +73,10 @@ function Login() {
             Email
             <input
               type="email"
-              required
+              placeholder="Enter your email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
+              required
             />
           </label>
 
@@ -58,20 +84,20 @@ function Login() {
             Password
             <input
               type="password"
-              required
+              placeholder="Enter your password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              required
             />
           </label>
 
-          <button type="submit" disabled={submitting}>
-            {submitting ? 'Signing In...' : 'Log In'}
+          <button type="submit" disabled={loading}>
+            {loading ? "Signing In..." : "Log In"}
           </button>
         </form>
 
         <p className="auth-switch">
-          Don’t have an account? <Link to="/register">Register</Link>
+          New to Modimal? <Link to="/register">Create An Account</Link>
         </p>
       </div>
     </div>
