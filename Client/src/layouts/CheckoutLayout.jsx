@@ -1,15 +1,19 @@
-import { Outlet, Link } from "react-router-dom";
+import React from "react";
+import { Link, Outlet } from "react-router-dom";
 
 function CheckoutLayout() {
   return (
-    <>
-      <header className="checkout-header">
-        <Link to="/">modimal</Link>
+    <div>
+      <header>
+        <Link to="/">
+          <strong>modimal.</strong>
+          <span>women clothing</span>
+        </Link>
       </header>
       <main>
         <Outlet />
       </main>
-    </>
+    </div>
   );
 }
 

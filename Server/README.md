@@ -4,6 +4,23 @@ A complete JavaScript / Express 5 backend for a women's clothing storefront. Stu
 
 The optional 16 demo products and 32 SVG illustrations are **educational demo data**. Category and collection JSON reflects the supplied taxonomy definitions. They are not verified Modimal merchandise or extracted brand assets. A React admin dashboard is included in `admin/`; no customer storefront, real payment gateway, orders or carts are included.
 
+## Optional Node.js DNS configuration
+
+If Atlas SRV lookup fails in Node with `querySrv ECONNREFUSED` while network connectivity works, add this optional line to the existing backend `.env`, then restart:
+
+```env
+DNS_SERVERS=8.8.8.8,8.8.4.4
+```
+
+Only comma-separated IPv4/IPv6 addresses are accepted; hostnames and ports are rejected. Unset or blank keeps the default system resolver. Both Node callback and promise DNS resolvers are configured before MongoDB connections, including admin, seed, migration and diagnostic commands. Startup logs show `dns.configured` with `dnsMode: custom` and validated addresses, or `dnsMode: system`. Invalid values stop execution before connecting. This setting affects Node DNS queries (including Atlas SRV/TXT), not OS `dns.lookup` or Windows DNS settings; TLS verification is unchanged. Use DNS servers reachable and permitted on your network.
+
+```powershell
+npm run db:diagnose -- --tls
+npm run dev
+```
+
+No seed or migration command is needed. See [DNS setup and entry-point coverage](docs/DNS_CONFIGURATION.md) and [Azerbaijani student setup](STUDENT_API_GUIDE_AZ.md#atlas-dns).
+
 ## Database outages and connection diagnostics
 
 Forgot an existing admin password? Run `npm run admin:reset-password` from the project root in an interactive terminal. Enter the admin email, new hidden password, and hidden confirmation. See [password recovery instructions](docs/ADMIN.md#reset-a-forgotten-admin-password). This resets only that admin and revokes its sessions; it does not create or promote accounts.
@@ -291,6 +308,8 @@ Keep product IDs stable. If you introduce categories or collections, add their s
 Percentage discounts are managed in the existing admin product editor. `price` remains the original price; API `finalPrice` is the actual selling price used at checkout. See [Product discounts](docs/PRODUCT_DISCOUNTS.md) for schema changes, examples, independent-color behavior, migration requirements and test results.
 
 ## 8. Tests and local verification
+
+MP4 media upload, explicit publication, protected previews and browser Range/HEAD delivery are documented in [Video media](docs/VIDEO_MEDIA.md). Default video limit is 50 MB via `MAX_VIDEO_SIZE_MB`; persistent storage defaults to `storage/videos`. See the Azerbaijani [video integration examples](STUDENT_API_GUIDE_AZ.md#videos). Existing image fields and upload behavior remain separate.
 
 Dedicated Bundle management and bidirectional product membership are described in [Bundles](docs/BUNDLES.md), including pricing, inventory-safe typed checkout, new endpoints, integration examples and the explicit index setup dry run. The existing `bundles` Collection taxonomy is preserved.
 
