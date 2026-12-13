@@ -1,16 +1,14 @@
 import axios from "axios";
 
-export const API_URL = "http://localhost:5000";
-const TOKEN_KEY = "modimal_token";
-const USER_KEY = "modimal_user";
+export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY) || "";
+  return localStorage.getItem("modimal_token") || localStorage.getItem("token") || "";
 }
 
 export function getSavedUser() {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = localStorage.getItem("modimal_user") || localStorage.getItem("user");
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -18,33 +16,39 @@ export function getSavedUser() {
 }
 
 export function saveAuthSession(token, user) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-  window.dispatchEvent(new Event("auth-changed"));
+  if (token) {
+    localStorage.setItem("modimal_token", token);
+    localStorage.setItem("token", token);
+  }
+  if (user) {
+    const serialized = JSON.stringify(user);
+    localStorage.setItem("modimal_user", serialized);
+    localStorage.setItem("user", serialized);
+  }
 }
 
 export function clearAuthSession() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
+  localStorage.removeItem("modimal_token");
   localStorage.removeItem("token");
+  localStorage.removeItem("modimal_user");
   localStorage.removeItem("user");
-  window.dispatchEvent(new Event("auth-changed"));
 }
 
 export async function fetchCurrentUser() {
   const token = getToken();
   if (!token) return null;
+
   try {
     const res = await axios.get(`${API_URL}/api/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    const user = res.data?.data || res.data?.user || null;
-    if (user) {
-      localStorage.setItem(USER_KEY, JSON.stringify(user));
-    }
+    const user = res.data?.data || res.data?.user || res.data;
+    if (user) saveAuthSession(token, user);
     return user;
-  } catch {
-    clearAuthSession();
+  } catch (err) {
+    if (err.response?.status === 401) {
+      clearAuthSession();
+    }
     return null;
   }
 }

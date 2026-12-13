@@ -50,7 +50,21 @@ function getBaseTitle(name) {
   return idx > 0 ? str.slice(0, idx).trim() : str;
 }
 
-function getOwnPrimaryImage(product) {
+function getOwnPrimaryImage(product, targetSlug = "") {
+  const slug = String(targetSlug || "").toLowerCase().trim();
+
+  if (slug && Array.isArray(product?.colorVariants)) {
+    const matched = product.colorVariants.find(
+      (v) =>
+        String(v.slug || "").toLowerCase().trim() === slug ||
+        String(v.name || "").toLowerCase().trim() === slug
+    );
+    if (matched && Array.isArray(matched.images) && matched.images.length > 0) {
+      const vUrl = resolveApiMediaUrl(matched.images[0]);
+      if (vUrl) return vUrl;
+    }
+  }
+
   if (Array.isArray(product?.images) && product.images.length > 0) {
     const first = resolveApiMediaUrl(product.images[0]);
     if (first) return first;
@@ -77,7 +91,7 @@ function getPricingInfo(obj) {
   const current = Number(obj?.finalPrice ?? obj?.discountedPrice ?? original);
   const pct = Number(obj?.discountPercentage ?? 0);
   const isDiscounted =
-    (Boolean(obj?.discountEnabled) || obj?.discountedPrice !== null) &&
+    (Boolean(obj?.discountEnabled) || (obj?.discountedPrice != null && obj?.discountedPrice !== "")) &&
     original > 0 &&
     current < original;
   const computedPct =
@@ -95,10 +109,17 @@ function groupProductsByBase(rawList) {
   const groups = new Map();
 
   for (const p of rawList) {
-    const baseTitle = getBaseTitle(p.name);
-    const groupKey = p.groupId
-      ? String(p.groupId)
-      : `${baseTitle.toLowerCase()}::${String(p.category?.slug || p.category || "").toLowerCase()}`;
+    const baseTitle = p.baseProductName
+      ? String(p.baseProductName).trim()
+      : getBaseTitle(p.name);
+
+    const groupKey = p.productGroupId
+      ? String(p.productGroupId)
+      : p.groupId
+        ? String(p.groupId)
+        : p.groupSlug
+          ? String(p.groupSlug).toLowerCase()
+          : baseTitle.toLowerCase();
 
     if (!groups.has(groupKey)) {
       groups.set(groupKey, {
@@ -112,10 +133,10 @@ function groupProductsByBase(rawList) {
 
   return Array.from(groups.values()).map(({ primary, baseTitle, items }) => {
     const swatchMap = new Map();
+    const existingItemIds = new Set(items.map((it) => String(it._id || it.id)));
 
     for (const item of items) {
-      const itemId = item._id || item.id;
-      const ownImg = getOwnPrimaryImage(item);
+      const itemId = String(item._id || item.id);
       const nameColor = String(item.name || "").includes(" - ")
         ? String(item.name).split(" - ").pop().trim()
         : "";
@@ -139,7 +160,7 @@ function groupProductsByBase(rawList) {
         slug,
         label: matchingVariant?.name || colorLabel,
         hex: matchingVariant?.hex || normalizeColorHex(colorLabel),
-        imgSrc: ownImg,
+        imgSrc: getOwnPrimaryImage(item, slug),
         targetProductId: itemId,
         displayName: item.name,
         pricing: getPricingInfo(matchingVariant || item),
@@ -149,18 +170,26 @@ function groupProductsByBase(rawList) {
     for (const item of items) {
       if (!Array.isArray(item.colorVariants)) continue;
       for (const v of item.colorVariants) {
-        const label = v.name || v.slug || "";
+        const label = String(v.name || v.slug || "").trim();
         const slug = String(v.slug || label).toLowerCase().trim();
         if (!slug || swatchMap.has(slug)) continue;
-        const vImg = Array.isArray(v.images) && v.images[0] ? resolveApiMediaUrl(v.images[0]) : "";
+
+        const hasOwnGallery = Array.isArray(v.images) && v.images.length > 0;
+        const hasValidTarget = v.productId && existingItemIds.has(String(v.productId));
+
+        if (!hasOwnGallery && !hasValidTarget) continue;
+
+        const vImg = hasOwnGallery ? resolveApiMediaUrl(v.images[0]) : "";
+        if (!vImg) continue;
+
         swatchMap.set(slug, {
           key: `${slug}-${v.productId || item._id}`,
           slug,
           label,
           hex: v.hex || normalizeColorHex(label),
-          imgSrc: vImg || getOwnPrimaryImage(item),
+          imgSrc: vImg,
           targetProductId: v.productId || item._id || item.id,
-          displayName: `${baseTitle} - ${label}`,
+          displayName: v.productName || `${baseTitle} - ${label}`,
           pricing: getPricingInfo(v.price != null ? v : item),
         });
       }
@@ -171,7 +200,7 @@ function groupProductsByBase(rawList) {
 
     return {
       ...primary,
-      displayTitle: items.length > 1 ? baseTitle : primary.name,
+      displayTitle: swatches.length > 1 ? baseTitle : primary.name,
       swatches,
       allColors,
       pricing: getPricingInfo(primary),
@@ -264,15 +293,18 @@ function ShopAll() {
   };
 
   const allColorNames = useMemo(() => {
-    const set = new Set();
+    const map = new Map();
     for (const p of products) {
       for (const sw of p.swatches || []) {
         if (sw.label && !sw.label.includes("first-") && !sw.label.includes("second-")) {
-          set.add(sw.label);
+          const lower = sw.label.toLowerCase();
+          if (!map.has(lower)) {
+            map.set(lower, sw.label.charAt(0).toUpperCase() + sw.label.slice(1));
+          }
         }
       }
     }
-    return [...set];
+    return Array.from(map.values());
   }, [products]);
 
   const displayedProducts = useMemo(() => {
@@ -409,7 +441,6 @@ function ShopAll() {
                       )}
                     </Link>
 
-                    {/* Endirim Badge (-30% və s.) */}
                     {pricing.hasDiscount && pricing.discountPercentage > 0 && (
                       <span
                         style={{
@@ -467,7 +498,6 @@ function ShopAll() {
                       )}
                     </div>
 
-                    {/* Qiymət + Endirimli qiymət */}
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
                       <strong>${pricing.finalPrice}</strong>
                       {pricing.hasDiscount && (
